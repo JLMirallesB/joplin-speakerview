@@ -24,6 +24,10 @@
 	var DECK = CFG.deckId;
 	var isMirror = ROLE === 'mirror';
 
+	// Los reproductores que pone inject.js. Un <video> que la nota traiga escrito
+	// en HTML no lleva la marca, y se queda como está.
+	var CLIP = 'audio[data-sv-ini],video[data-sv-ini]';
+
 	function call(method, args) {
 		window.postMessage(JSON.stringify({ method: method, args: args || [] }), '*');
 	}
@@ -100,13 +104,13 @@
 
 	function clipsOf(el) {
 		var all = [].slice.call(allClips());
-		return [].map.call(el.querySelectorAll('audio[data-sv-ini]'), function (a) {
+		return [].map.call(el.querySelectorAll(CLIP), function (a) {
 			var lab = a.previousElementSibling;
 			var text = lab && lab.classList.contains('sv-clip-label') ? lab.textContent : '';
 			var i = all.indexOf(a);
 			return {
 				i: i,
-				label: (text || '').replace(/\s+/g, ' ').trim() || 'Audio ' + (i + 1),
+				label: (text || '').replace(/\s+/g, ' ').trim() || (a.tagName === 'VIDEO' ? 'Vídeo ' : 'Audio ') + (i + 1),
 				ini: parseFloat(a.getAttribute('data-sv-ini')) || 0,
 				fin: parseFloat(a.getAttribute('data-sv-fin')) || 0,
 			};
@@ -358,15 +362,29 @@
 		});
 	}
 
-	/* ------------------------------------------------------------------ audios */
+	/* ---------------------------------------------------------- audios y vídeos */
 
 	/*
-	 * Los <audio> que inject.js pone en lugar de los enlaces de Joplin. Cada
+	 * Los <audio> y <video> que inject.js pone en lugar de los enlaces de Joplin. Cada
 	 * play arranca en data-sv-ini si está fuera del tramo, y se para al llegar
 	 * a data-sv-fin; sólo suena uno a la vez, y al cambiar de diapositiva se
 	 * callan todos.
 	 */
-	function allClips() { return document.querySelectorAll('.reveal audio[data-sv-ini]'); }
+	function allClips() { return document.querySelectorAll('.reveal :is(' + CLIP + ')'); }
+	function isClip(el) { return !!(el && el.matches && el.matches(CLIP)); }
+
+	/*
+	 * El plugin monta las diapositivas con una copia de la nota y deja el
+	 * original escondido en la página: sin esto, cada audio y cada vídeo se
+	 * cargaría dos veces por ventana.
+	 */
+	function unloadHiddenClips() {
+		[].forEach.call(document.querySelectorAll(CLIP), function (a) {
+			if (a.closest('.reveal')) return;
+			a.removeAttribute('src');
+			a.load();
+		});
+	}
 
 	function stopClips(except) {
 		var all = allClips();
@@ -381,7 +399,7 @@
 		send(msg);
 	}
 
-	/* Órdenes de la vista del ponente: el audio suena aquí, no allí. */
+	/* Órdenes de la vista del ponente y del móvil: el clip suena aquí, no allí. */
 	function clipCommand(msg) {
 		var a = allClips()[msg.i];
 		if (!a) return;
@@ -401,13 +419,13 @@
 		['play', 'pause', 'timeupdate', 'seeked', 'loadedmetadata'].forEach(function (t) {
 			document.addEventListener(t, function (e) {
 				var a = e.target;
-				if (a && a.tagName === 'AUDIO' && a.hasAttribute('data-sv-ini')) clipReport(a);
+				if (isClip(a)) clipReport(a);
 			}, true);
 		});
 
 		document.addEventListener('play', function (e) {
 			var a = e.target;
-			if (!a || a.tagName !== 'AUDIO' || !a.hasAttribute('data-sv-ini')) return;
+			if (!isClip(a)) return;
 			stopClips(a);
 			var ini = parseFloat(a.getAttribute('data-sv-ini')) || 0;
 			var fin = parseFloat(a.getAttribute('data-sv-fin'));
@@ -416,7 +434,7 @@
 
 		document.addEventListener('timeupdate', function (e) {
 			var a = e.target;
-			if (!a || a.tagName !== 'AUDIO') return;
+			if (!isClip(a)) return;
 			var fin = parseFloat(a.getAttribute('data-sv-fin'));
 			if (fin > 0 && a.currentTime >= fin) a.pause();
 		}, true);
@@ -443,7 +461,22 @@
 	if (isMirror) setupMirror();
 	else setupClips();
 
+	/*
+	 * El plugin añade al final una diapositiva suelta que dice «End of deck». Se
+	 * quita en cuanto aparece, antes de que reveal arranque, y en todas las
+	 * ventanas, para que numeren igual. Se reconoce por ser la última y llevar
+	 * sólo texto: el plugin traduce el rótulo. Al imprimir no la pone.
+	 */
+	function removeEndSlide(wrapper) {
+		if (/\?print$/.test(location.href)) return;
+		var tops = wrapper.querySelectorAll('.slides > section');
+		var last = tops[tops.length - 1];
+		if (tops.length > 1 && !last.children.length && last.textContent.trim()) last.remove();
+	}
+
 	whenReveal(function (wrapper) {
+		removeEndSlide(wrapper);
+		unloadHiddenClips();
 		if (!isMirror) wrapper.addEventListener('slidechanged', function () { stopClips(null); }, false);
 
 		EVENTS.forEach(function (t) {

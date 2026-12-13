@@ -111,7 +111,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 	font-size: var(--notes-size, 21px); line-height: 1.62;
 	max-width: 62ch;   /* leer de un vistazo, no cruzar la pantalla entera */
 }
-/* Los audios de la diapositiva actual. Suenan en la ventana del público. */
+/* Los audios y vídeos de la diapositiva actual. Suenan en la ventana del público. */
 #clips {
 	display: flex; flex-direction: column; gap: 6px;
 	padding: 4px 20px 10px; border-bottom: 1px solid var(--line); margin-bottom: 8px;

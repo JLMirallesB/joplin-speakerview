@@ -1,4 +1,4 @@
-/* Levanta el servidor contra una presentación de prueba, pasa las dos suites y
+/* Levanta el servidor contra una presentación de prueba, pasa las suites y
  * lo apaga. Ruta por defecto: la carpeta que exporta el plugin en el Escritorio.
  *
  *   node test/run.js [carpeta-o-html]
@@ -34,11 +34,12 @@ for (let i = 0; i < 40 && !up; i++) {
 if (!up) { console.error('el servidor no arrancó\n' + banner); server.kill(); process.exit(1); }
 
 let failed = 0;
-for (const suite of ['e2e.js', 'speaker.js', 'features.js']) {
+for (const suite of ['e2e.js', 'speaker.js', 'features.js', 'media.js']) {
 	console.log(`\n── ${suite}`);
 	await sleep(1500);   // que la suite anterior suelte sus WebSocket
 	const code = await new Promise((res) => {
-		spawn('node', [path.join(ROOT, 'test', suite)], { cwd: ROOT, stdio: 'inherit' }).on('exit', res);
+		spawn('node', [path.join(ROOT, 'test', suite)],
+			{ cwd: ROOT, stdio: 'inherit', env: { ...process.env, SV_FIXTURE: target } }).on('exit', res);
 	});
 	if (code !== 0) failed++;
 }

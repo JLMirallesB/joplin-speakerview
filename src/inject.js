@@ -35,30 +35,36 @@ function configBlock(size) {
 }
 
 /*
- * En la nota, un audio es un enlace a un recurso de Joplin, y el visor de
- * Joplin le añade él mismo un reproductor debajo. El exportador deja sólo el
+ * En la nota, un audio o un vídeo es un enlace a un recurso de Joplin, y el visor
+ * de Joplin le añade él mismo un reproductor debajo. El exportador deja sólo el
  * <a>, y el plugin le quita el href y le pone un onclick que abre el fichero en
- * otra pestaña: en la diapositiva no suena nada.
+ * otra pestaña: en la diapositiva no se ve ni suena nada.
  *
- * Lo cambiamos por un <audio> antes de que el plugin lea el cuerpo. El
+ * Lo cambiamos por un <audio> o un <video> antes de que el plugin lea el cuerpo. El
  * fragmento #t=A,B de Joplin se pasa a data-ini/data-fin y lo aplica client.js,
- * para que cada vez que se pulse play empiece en A y pare en B.
+ * para que cada vez que se pulse play empiece en A y pare en B. En los vídeos,
+ * además, el inicio se deja en la URL: así el fotograma que se ve antes de darle
+ * al play es el del tramo y no el primero del fichero.
  */
 const AUDIO_EXT = 'mp3|m4a|wav|ogg|oga|opus|aac|flac';
-const AUDIO_LINK = new RegExp(
-	`<a\\s[^>]*?href=(['"])([^'"]+?\\.(?:${AUDIO_EXT}))(#[^'"]*)?\\1[^>]*>([\\s\\S]*?)</a>`, 'gi');
+const VIDEO_EXT = 'mp4|webm|mov|m4v|ogv';
+const IS_VIDEO = new RegExp(`\\.(?:${VIDEO_EXT})$`, 'i');
+const MEDIA_LINK = new RegExp(
+	`<a\\s[^>]*?href=(['"])([^'"]+?\\.(?:${AUDIO_EXT}|${VIDEO_EXT}))(#[^'"]*)?\\1[^>]*>([\\s\\S]*?)</a>`, 'gi');
 
 const escAttr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
-export function audioPlayers(html) {
-	return html.replace(AUDIO_LINK, (_, _q, src, hash, label) => {
+export function mediaPlayers(html) {
+	return html.replace(MEDIA_LINK, (_, _q, src, hash, label) => {
 		const t = /(?:^#|&)t=(?:npt:)?([\d.]*)(?:,([\d.]+))?/.exec(hash || '');
 		const ini = t && t[1] ? t[1] : '';
 		const fin = t && t[2] ? t[2] : '';
 		const text = label.replace(/<span class="resource-icon[^"]*"><\/span>/g, '').trim();
+		const tag = IS_VIDEO.test(src) ? 'video' : 'audio';
+		const url = escAttr(src) + (tag === 'video' && ini ? `#t=${ini}` : '');
 		return `<span class="sv-clip">` +
 			(text ? `<span class="sv-clip-label">${text}</span>` : '') +
-			`<audio controls preload="metadata" src="${escAttr(src)}" data-sv-ini="${ini}" data-sv-fin="${fin}"></audio>` +
+			`<${tag} controls preload="metadata" src="${url}" data-sv-ini="${ini}" data-sv-fin="${fin}"></${tag}>` +
 			`</span>`;
 	});
 }
@@ -69,9 +75,29 @@ export function audioPlayers(html) {
 // rótulo se encogería. Por debajo de unos 300 px, además, Chrome esconde la
 // barra de progreso y el minutaje. Los 340 px son sólo el valor por defecto:
 // cualquier regla de la nota tiene más especificidad y manda.
+//
+// El vídeo va a su tamaño, centrado, sin pasarse del ancho ni comerse el alto de
+// la diapositiva (700 px si la nota no dice otra cosa), que aún lleva su título.
+// En píxeles y no en vh: reveal escala el lienzo entero, y vh mide la ventana.
+// El :where() baja la especificidad a lo justo para ganar al max-height:95% que
+// reveal pone a todo vídeo: un simple «.reveal section video» de la nota ya manda.
 const CLIP_CSS =
 	`<style>.reveal .sv-clip{display:inline}` +
-	`.reveal .sv-clip audio{display:block;width:340px;max-width:100%;height:40px;margin:.15em 0}</style>\n`;
+	`.reveal .sv-clip audio{display:block;width:340px;max-width:100%;height:40px;margin:.15em 0}` +
+	`.reveal span:where(.sv-clip) video{display:block;max-width:100%;max-height:480px;margin:.15em auto}</style>\n`;
+
+/*
+ * Con la opción «Show speaker notes» del plugin marcada al exportar, o con un
+ * <rjs-show-notes> en la nota, reveal pinta las notas al lado de la diapositiva, y las vería el público. Aquí tienen su
+ * propia ventana, así que se apaga siempre, también en las miniaturas: reveal
+ * encoge la diapositiva para hacerles sitio. El <aside> sigue en la página, que
+ * es de donde las lee client.js.
+ */
+export function hideSpeakerNotes(html) {
+	return html
+		.replace(/(window\.presentationSettings\s*=\s*\{[^}]*"showSpeakerNotes"\s*:\s*)true/, '$1false')
+		.replace(/(<rjs-show-notes[^>]*>\s*)true/gi, '$1false');
+}
 
 export async function renderDeck(deck, { role = 'deck', fit = true, size = null, token = '' } = {}) {
 	const html = await fs.readFile(deck.absPath, 'utf8');
@@ -82,7 +108,7 @@ export async function renderDeck(deck, { role = 'deck', fit = true, size = null,
 		`<script>window.__SV__=${JSON.stringify({ deckId: deck.id, role, fit, token })};</script>\n` +
 		`<script src="/_sv/client.js" defer></script>\n`;
 
-	let out = audioPlayers(html);
+	let out = hideSpeakerNotes(mediaPlayers(html));
 
 	const headOpen = out.match(/<head[^>]*>/i);
 	if (headOpen) {

@@ -20,8 +20,8 @@ otra ventana sigue.
   fragments por revelar, enseña el próximo fragment, no la próxima diapositiva.
 - Cronómetro, reloj y duración objetivo (ámbar al 80 %, rojo al pasarse).
 - Posición (`42 / 53`) y paso dentro de la diapositiva (`paso 2 / 4`).
-- Los **audios** de la diapositiva, con play/pausa y barra de progreso. Suenan
-  en la ventana del público (ver *Los audios*).
+- Los **audios y vídeos** de la diapositiva, con play/pausa y barra de progreso. Se
+  ven y suenan en la ventana del público (ver *Los audios y los vídeos*).
 - Un **separador** entre miniaturas y notas: arrástralo para ver las
   miniaturas más grandes. Se recuerda; doble clic lo devuelve a su sitio.
 
@@ -91,7 +91,7 @@ Se desactiva con `--no-watch`.
 ## Cómo funciona
 
 El HTML exportado **no se modifica**. Se sirve desde disco y la aplicación le
-inyecta cuatro cosas al vuelo, en memoria:
+cambia unas cuantas cosas al vuelo, en memoria:
 
 1. Un `<base>` justo tras `<head>`, para que las rutas relativas del export
    (`pluginAssets/…`, `../../../_resources/…`) resuelvan contra `/lib/`.
@@ -99,7 +99,8 @@ inyecta cuatro cosas al vuelo, en memoria:
    que el tema `match-joplin` caía al fallback y el fondo salía blanco aunque
    tuvieras Joplin en oscuro. Ver *El fondo blanco*, más abajo.
 3. Un puente de sincronía.
-4. Reproductores en lugar de los enlaces a audio. Ver *Los audios*, más abajo.
+4. Reproductores en lugar de los enlaces a audio y vídeo. Ver *Los audios y los
+   vídeos*, más abajo.
 
 ### El puente
 
@@ -127,34 +128,66 @@ triplicado) y montados **siempre a tamaño real de diapositiva**, reducidos con
 por debajo de `scrollActivationWidth` (435 px), rehace el DOM y la miniatura
 sale en blanco.
 
-## Los audios
+## Los audios y los vídeos
 
-En la nota, un audio es un enlace a un recurso de Joplin (`[Suno V1](:/<id>)`,
-o `[tramo](:/<id>#t=33,40)` para un fragmento), y el reproductor que se ve
+En la nota, un audio o un vídeo es un enlace a un recurso de Joplin
+(`[Suno V1](:/<id>)`, o `[tramo](:/<id>#t=33,40)` para un fragmento), y el reproductor que se ve
 debajo lo pone el visor de Joplin, no la nota. El exportador deja sólo el
 enlace, y el plugin además le quita el `href` y lo manda abrir en otra
-pestaña: en la diapositiva no suena nada.
+pestaña: en la diapositiva no se ve ni suena nada.
 
 La aplicación cambia cada enlace a un audio (`.mp3`, `.m4a`, `.wav`, `.ogg`…)
-por un `<audio controls>` antes de que el plugin lea la página. En la ventana
-de presentación:
+por un `<audio controls>`, y cada enlace a un vídeo (`.mp4`, `.webm`, `.mov`,
+`.m4v`, `.ogv`) por un `<video controls>`, antes de que el plugin lea la página.
+En la ventana de presentación:
 
 - El fragmento `#t=A,B` se respeta: cada play empieza en A y se para en B.
-- Sólo suena un audio a la vez.
+- Sólo suena uno a la vez, sea audio o vídeo.
 - Al cambiar de diapositiva se callan todos.
 
 Las miniaturas de la vista del ponente van en silencio, así que el sonido sale
 sólo por la ventana del público. Para darle al play sin ir a esa ventana, la
-vista del ponente lista los audios de la diapositiva actual encima de las
+vista del ponente lista los audios y vídeos de la diapositiva actual encima de las
 notas: el botón y la barra mandan la orden a la ventana del público, y ésta
 devuelve el progreso.
 
 El mando del móvil lleva la misma lista, debajo de las notas. El minutaje
 cuenta desde el inicio del tramo: un `#t=33,40` se ve como `0:00 / 0:07`.
 
-Un aviso: el navegador no deja sonar un audio en una ventana en la que no se
+Un aviso: el navegador no deja sonar nada en una ventana en la que no se
 ha hecho ni un clic. Basta con uno, o con pulsar `F` para la pantalla completa.
 Si no, la vista del ponente lo avisa.
+
+Los formatos de vídeo son los que el navegador sepa leer: en Chrome, mp4 (h264),
+webm, mov y m4v. Un `<video>` escrito en HTML en la nota se deja como está, sin
+mando a distancia.
+
+### Su aspecto
+
+Los tamaños por defecto son modestos a propósito, para que mande el CSS de la
+nota: el audio mide 340 px de ancho, y el vídeo va centrado y con 480 px de alto
+como mucho. Basta una regla como `.reveal section.video video { height: 455px }`.
+
+El texto del enlace queda encima del reproductor, en un `.sv-clip-label`. Para
+que no se vea en la diapositiva, en el CSS de la nota:
+
+```css
+.reveal .sv-clip-label { display: none; }
+```
+
+En la lista de la vista del ponente y en el móvil sigue saliendo.
+
+## Lo que el público no ve
+
+- **Las notas.** Si exportas con la opción «Show speaker notes» del plugin
+  marcada, o la nota trae un `<rjs-show-notes>`, reveal las pinta al lado de la
+  diapositiva y la encoge. Aquí se apaga siempre: las notas salen sólo en la
+  vista del ponente y en el móvil.
+- **«End of deck».** El plugin añade esa diapositiva al final. Se quita, así que
+  la última es la tuya y avanzar desde ella no hace nada.
+
+Si abres el HTML exportado directamente, sin la aplicación, las dos cosas siguen
+ahí.
 
 ## Las fuentes que faltan
 
@@ -248,12 +281,20 @@ instancia y no con la suya. Para liberarlo:
 pkill -f joplin-speakerview
 ```
 
-Levanta el servidor y pasa dos suites contra Chrome en headless por el protocolo
+Levanta el servidor y pasa cuatro suites contra Chrome en headless por el protocolo
 de DevTools. Necesita una presentación exportada; por defecto busca en
 `~/Desktop/presentation`, y se puede cambiar:
 
 ```bash
 node test/run.js /ruta/a/mis/presentaciones
+```
+
+Las tres primeras suites dan por hecho que es la presentación de 52 diapositivas
+con la que se escribieron. La de audios y vídeos (`test/media.js`) monta la suya,
+con los medios sintéticos de `test/medios`, y le vale cualquier exportación:
+
+```bash
+SV_FIXTURE=/ruta/a/una/exportación node test/media.js
 ```
 
 ## Herramientas
@@ -267,8 +308,8 @@ node test/screenshot.js salida.png [boton]   # captura de la vista del ponente
 
 Hecho: sincronía en los dos sentidos, notas, miniaturas actual y siguiente con
 pasos de fragments, cronómetro, negro, rejilla de salto, mando para el móvil con
-QR y token, recarga al reexportar, audios reproducibles (también desde la
-vista del ponente y el móvil), separador para agrandar las miniaturas, las fuentes que faltaban y el fondo oscuro.
+QR y token, recarga al reexportar, audios y vídeos reproducibles (también
+desde la vista del ponente y el móvil), separador para agrandar las miniaturas, las fuentes que faltaban y el fondo oscuro.
 
 Pendiente: la segunda pasada de CSS, y un proveedor que hable directamente con
 la API de Joplin en vez de leer la carpeta exportada (`src/provider.js` es el

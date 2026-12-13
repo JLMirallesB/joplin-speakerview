@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { renderDeck } from './inject.js';
 import { FONT_NAME } from './fonts.js';
@@ -16,7 +17,9 @@ const MIME = {
 	'.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
 	'.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif', '.ico': 'image/x-icon',
 	'.mp4': 'video/mp4', '.webm': 'video/webm', '.ogv': 'video/ogg', '.mov': 'video/quicktime',
+	'.m4v': 'video/mp4',
 	'.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4',
+	'.oga': 'audio/ogg', '.opus': 'audio/ogg', '.aac': 'audio/aac', '.flac': 'audio/flac',
 	'.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf',
 	'.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8',
 };
@@ -27,6 +30,17 @@ function send(res, code, body, headers = {}) {
 	res.end(body);
 }
 const sendJSON = (res, code, obj) => send(res, code, JSON.stringify(obj), { 'Content-Type': MIME['.json'] });
+
+/*
+ * pipeline y no pipe: al saltar dentro de un vídeo, o al irse de la página, el
+ * navegador corta la respuesta a medias, y pipe deja entonces el fichero
+ * abierto para siempre. Si ya había cortado antes de empezar, no hay nada que
+ * mandar, y pipeline lanzaría una excepción que tumba el servidor.
+ */
+function stream(absPath, res, range) {
+	if (res.destroyed) return;
+	pipeline(fs.createReadStream(absPath, range), res, () => {});
+}
 
 /** Sirve un fichero con soporte de Range (imprescindible para <video> en Safari). */
 async function sendFile(req, res, absPath) {
@@ -60,11 +74,11 @@ async function sendFile(req, res, absPath) {
 			'Accept-Ranges': 'bytes',
 			'Content-Length': end - start + 1,
 		});
-		return fs.createReadStream(absPath, { start, end }).pipe(res);
+		return stream(absPath, res, { start, end });
 	}
 
 	res.writeHead(200, { 'Content-Type': type, 'Content-Length': st.size, 'Accept-Ranges': 'bytes' });
-	fs.createReadStream(absPath).pipe(res);
+	stream(absPath, res);
 }
 
 /** Resuelve una ruta de URL dentro de una raíz, cortando cualquier escapada. */

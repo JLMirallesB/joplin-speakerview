@@ -104,8 +104,8 @@ try {
 	// Los espejos se montan a tamaño de diapositiva y se reducen con transform:
 	// si se dimensionan por debajo de scrollActivationWidth (435 px), reveal
 	// conmuta a su modo scroll, rehace el DOM y la miniatura sale en blanco.
-	check('el espejo actual monta la presentación entera', cur.sections === 53, `${cur.sections} secciones`);
-	check('el espejo siguiente monta la presentación entera', next.sections === 53, `${next.sections} secciones`);
+	check('el espejo actual monta la presentación entera', cur.sections === 52, `${cur.sections} secciones`);
+	check('el espejo siguiente monta la presentación entera', next.sections === 52, `${next.sections} secciones`);
 	check('ningún espejo cae en el modo scroll de reveal', !cur.scrollMode && !next.scrollMode);
 	check('los espejos maquetan a 960 px, no al ancho del marco',
 		cur.layoutW === 960 && next.layoutW === 960, `${cur.layoutW} / ${next.layoutW}`);

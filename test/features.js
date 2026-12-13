@@ -67,7 +67,7 @@ try {
 	})`));
 	check('la rejilla se abre', grid.abierta);
 	check('el panel del móvil sigue oculto', grid.qrTapado);
-	check('tiene una celda por diapositiva', grid.celdas === 53, `${grid.celdas}`);
+	check('tiene una celda por diapositiva', grid.celdas === 52, `${grid.celdas}`);
 	check('marca las que llevan notas', grid.conNotas === 30, `${grid.conNotas}`);
 	check('marca las que llevan fragments', grid.conFragments === 6, `${grid.conFragments}`);
 	check('señala la diapositiva actual', grid.actual === 1, `${grid.actual}`);

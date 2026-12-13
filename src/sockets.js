@@ -97,7 +97,7 @@ export function attachSockets(server, { decks, token = '' }) {
 					break;
 				}
 
-				// Progreso de un audio en la ventana del público, para la
+				// Progreso de un audio o vídeo en la ventana del público, para la
 				// vista del ponente. No toca el estado: es sólo de paso.
 				case 'clipstate': {
 					if (!s || client.role !== 'deck') return;

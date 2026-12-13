@@ -68,7 +68,7 @@
 	}
 
 	/*
-	 * Los audios de la diapositiva actual, como en la vista del ponente: la
+	 * Los audios y vídeos de la diapositiva actual, como en la vista del ponente: la
 	 * orden va a la ventana del público y el progreso vuelve de ella. El
 	 * minutaje cuenta desde el inicio del tramo (#t=A,B), no del fichero.
 	 */
@@ -108,7 +108,7 @@
 			var warn = document.createElement('div');
 			warn.className = 'warn';
 			warn.hidden = true;
-			warn.textContent = 'Haz un clic en la ventana del público (o pulsa F) para que deje sonar el audio.';
+			warn.textContent = 'Haz un clic en la ventana del público (o pulsa F) para que deje sonar el audio o el vídeo.';
 			box.appendChild(warn);
 		}
 

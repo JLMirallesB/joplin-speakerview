@@ -215,10 +215,10 @@
 		renderTimer();
 	}
 
-	/* ------------------------------------------------------------------ audios */
+	/* ---------------------------------------------------------- audios y vídeos */
 
 	/*
-	 * Los audios de la diapositiva actual, para darles al play desde aquí. La
+	 * Los audios y vídeos de la diapositiva actual, para darles al play desde aquí. La
 	 * miniatura no sirve para eso: es una copia muda. Las órdenes van a la
 	 * ventana del público, que es la que suena, y ella devuelve el progreso.
 	 */
@@ -264,7 +264,7 @@
 			var warn = document.createElement('div');
 			warn.className = 'hint warn';
 			warn.hidden = true;
-			warn.textContent = 'La ventana del público no deja sonar el audio hasta que se haga clic en ella una vez (o se pulse F para pantalla completa).';
+			warn.textContent = 'La ventana del público no deja sonar nada hasta que se haga clic en ella una vez (o se pulse F para pantalla completa).';
 			box.appendChild(warn);
 		}
 
